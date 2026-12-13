@@ -4,18 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test tests/shrine.test.js",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
-    "vite": "latest",
+    "lucide-react": "^1.91.0",
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest",
+    "rot-js": "^2.2.1",
+    "vite": "latest"
   },
   "devDependencies": {
-    "tailwindcss": "latest",
-    "@tailwindcss/vite": "latest"
+    "@tailwindcss/vite": "latest",
+    "tailwindcss": "latest"
   }
 }
