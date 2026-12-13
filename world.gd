@@ -34,6 +34,7 @@ var ready=false
 var dirty=false
 var props=[]
 var rocks=[]
+var guardians=JSON.parse_string(FileAccess.get_file_as_string("res://data/guardians.json"))
 
 func zone(a):
 	return int(a.x>=0)+2*int(a.y>=0)
@@ -47,6 +48,8 @@ func need():
 func spawn(a,kind):
 	var z=zone(a)
 	var life=[38,58,78,300][kind]+z*12
+	if kind==3:
+		life=int(guardians[z].hp)
 	mobs.append({"p":a,"home":a,"type":kind,"z":z,"hp":life,"max":life,"cd":0.0,"wind":0.0,"target":a,"flash":0.0,"respawn":0.0})
 
 func _init():
@@ -172,6 +175,8 @@ func revive():
 	for m in mobs:
 		m.p=m.home
 		m.wind=0
+		if m.hp>0:
+			m.hp=m.max
 	dirty=true
 
 func tick(dt,dir):
@@ -215,31 +220,33 @@ func tick(dt,dir):
 		m.cd=maxf(0,m.cd-dt)
 		m.flash=maxf(0,m.flash-dt)
 		var dist=m.p.distance_to(p)
+		var boss=m.type==3
+		var spec=guardians[m.z]
+		var rage=boss and m.hp*2<=m.max
 		if m.wind>0:
 			m.wind-=dt
 			if m.wind<=0:
-				m.cd=[1.1,0.55,1.2,0.9][m.z] if m.type==3 else 1.15
+				m.cd=spec.cooldown*(0.6 if rage else 1.0) if boss else 1.15
 				if m.type==3 and m.z==1:
 					m.p=m.target.move_toward(m.p,45)
 				if immune<=0 and p.distance_to(m.target)<radius(m):
-					var hit=[8,12,14,24][m.type]+m.z*2
+					var hit=int(spec.hit)+(6 if rage else 0) if boss else [8,12,14][m.type]+m.z*2
 					hp=max(0,hp-hit)
 					immune=0.55
 					sound=3
 					note(p,"−%d"%hit,"ff7777")
 					dirty=true
-		elif dist<([135,245,180,295][m.z] if m.type==3 else [62,76,255][m.type]) and m.cd<=0:
-			m.wind=[0.55,0.47,0.83,0.75][m.type]
+		elif dist<(spec.reach if boss else [62,76,255][m.type]) and m.cd<=0:
+			m.wind=spec.wind if boss else [0.55,0.47,0.83][m.type]
+			m.duration=m.wind
 			m.target=m.p if m.type==3 and m.z in [0,2] else p
-			if m.type==3 and m.z==2:
-				m.wind=1.1
 		elif dist<365 and dist>52 and m.p.distance_to(m.home)<680:
 			m.p+=m.p.direction_to(p)*[90,132,68,107][m.type]*dt
 		elif dist>=365 or m.p.distance_to(m.home)>=680:
 			m.p=m.p.move_toward(m.home,dt*75)
 
 func radius(m):
-	return [150,90,212,135][m.z] if m.type==3 else [58,72,92][m.type]
+	return guardians[m.z].radius if m.type==3 else [58,72,92][m.type]
 
 func save_data():
 	return [p.x,p.y,hp,xp,level,herbs,kills,bonus,won,chests.map(func(a):return [a.x,a.y]),spirit]

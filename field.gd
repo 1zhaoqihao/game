@@ -2,7 +2,7 @@ extends Node2D
 
 const World=preload("res://world.gd")
 const Art=preload("res://art.gd")
-const SAVE="user://wilds.json"
+var profile=preload("res://profile.gd").new()
 const ORIGIN=Vector2(480,324)
 const GOLD="ffdf91"
 const MINT="76ffe1"
@@ -11,6 +11,8 @@ const DARK="141b2ee9"
 var w=World.new()
 var font=SystemFont.new()
 var paused=false
+var settings=ConfigFile.new()
+var volume=80
 var atlas={}
 var tones=[]
 var timer=0.0
@@ -22,11 +24,27 @@ var noise=FastNoiseLite.new()
 func _ready():
 	font.font_names=PackedStringArray(["Microsoft YaHei","SimHei"])
 	noise.frequency=0.004
+	if "--qa-smoke" in OS.get_cmdline_user_args():
+		demo=true
+		profile.base="user://smoke_"+str(Time.get_ticks_usec())
+		profile.legacy=profile.base+".old"
+		w.tick(0.016,Vector2.RIGHT)
+		w.strike(true,Vector2.ZERO)
+		w.herbs=12
+		var check=World.new()
+		if profile.write(w):
+			profile.restore(check)
+			if check.herbs==12 and check.p.distance_to(w.p)<0.001:
+				print("PASS runtime")
+			DirAccess.remove_absolute(profile.base+".json")
+		get_tree().quit()
+		return
 	demo="--preview" in OS.get_cmdline_user_args()
-	if not demo and FileAccess.file_exists(SAVE):
-		var data=JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if data is Array and data.size()==11:
-			w.load_data(data)
+	if not demo:
+		settings.load("user://settings.cfg")
+		volume=clampi(int(settings.get_value("audio","volume",80)),0,100)
+		apply_settings()
+		profile.restore(w)
 	for freq in [450,270,820,128,990]:
 		var player=AudioStreamPlayer.new()
 		var wav=AudioStreamWAV.new()
@@ -54,14 +72,34 @@ func _ready():
 		get_tree().quit()
 
 func snap(file):
-	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://build/"+file+".png"))
+	var image=get_viewport().get_texture().get_image()
+	if image and image.get_width()>0 and image.save_png("user://qa_"+file+".png")==OK:
+		print("Captured ",file)
+
+func apply_settings():
+	AudioServer.set_bus_mute(0,volume==0)
+	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(volume/100.0,0.001)))
+	var full=settings.get_value("video","fullscreen",false)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED)
+
+func adjust(key):
+	if key==KEY_F:
+		settings.set_value("video","fullscreen",not settings.get_value("video","fullscreen",false))
+	else:
+		volume=clampi(volume+(10 if key==KEY_RIGHT else -10),0,100)
+		settings.set_value("audio","volume",volume)
+	apply_settings()
+	tones[1].play()
+	if settings.save("user://settings.cfg")!=OK:
+		profile.status="保存失败，请检查设置文件权限"
 
 func save():
-	if demo:
+	if demo or profile.locked:
 		return
-	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(w.save_data()))
+	if not profile.write(w):
+		profile.status="保存失败，请检查磁盘空间或目录权限"
+	elif profile.status.begins_with("保存失败"):
+		profile.status=""
 	w.dirty=false
 	timer=0
 
@@ -82,7 +120,9 @@ func _input(e):
 		if e.keycode==KEY_ESCAPE:
 			paused=not paused
 			big=false
-		elif e.keycode==KEY_M:
+		elif paused and e.keycode in [KEY_LEFT,KEY_RIGHT,KEY_F]:
+			adjust(e.keycode)
+		elif e.keycode==KEY_M and not paused:
 			big=not big
 		elif not paused and not big:
 			match e.keycode:
@@ -256,7 +296,7 @@ func actor(m):
 		rect(q.x-28,y,56,6,"281831")
 		rect(q.x-27,y+1,54*m.hp/m.max,4,PINK)
 		if boss:
-			label(q.x-24,y-8,w.BOSSES[m.z],17,GOLD)
+			label(q.x-24,y-8,w.BOSSES[m.z]+(" · 狂怒" if m.hp*2<=m.max else ""),17,GOLD)
 
 func _draw():
 	terrain()
@@ -274,7 +314,7 @@ func _draw():
 				disk(screen(m.target),w.radius(m),"fb264282")
 				draw_set_transform(screen(m.target),0,Vector2(1,0.62))
 				draw_arc(Vector2.ZERO,w.radius(m),0,TAU,64,Color("ffaf96"),3)
-				draw_arc(Vector2.ZERO,w.radius(m)*maxf(0,1-m.wind),0,TAU,56,Color("ffecdf"),2)
+				draw_arc(Vector2.ZERO,w.radius(m)*m.wind/m.get("duration",0.83),0,TAU,56,Color("ffecdf"),2)
 				draw_set_transform(Vector2.ZERO)
 	entries.sort_custom(func(a,b):return a[0].y<b[0].y)
 	for e in entries:
@@ -305,6 +345,8 @@ func _draw():
 		var q=screen(n[0])
 		label(q.x-16,q.y-112+n[3]*42,n[1],20,n[2])
 	hud()
+	if profile.status!="" and (profile.locked or profile.status.begins_with("保存失败") or w.time<5):
+		label(275,494,profile.status,17,GOLD)
 
 func hud():
 	rect(18,16,300,78,DARK)
@@ -348,3 +390,4 @@ func hud():
 	elif paused:
 		label(360,295,"旅途暂停   ·   Esc 继续",24,GOLD)
 		label(345,340,"攻击 %d     经验 %d / %d"%[16+3*(w.level-1)+w.bonus,w.xp,w.need()])
+		label(345,378,"音量  ◀  %d%%  ▶     F  %s"%[volume,"切换窗口" if settings.get_value("video","fullscreen",false) else "切换全屏"],17,MINT)
