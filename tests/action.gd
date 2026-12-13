@@ -29,11 +29,22 @@ func _init():
 	assert(w.level==2 and w.hp==112)
 	w=model.new()
 	w.ready=true
+	w.p=w.mobs[0].home+Vector2.LEFT*50
+	for i in 300:
+		w.tick(1.0/60,Vector2.ZERO)
+		w.strike(true,Vector2.ZERO)
+		w.strike(false,Vector2.ZERO)
+	assert(w.mobs[0].hp>0 and w.hp<30)
+	w=model.new()
+	w.ready=true
 	for z in 4:
 		var boss=w.mobs[z]
 		w.p=boss.home+Vector2.LEFT*50
-		for i in 300:
-			w.tick(1.0/60,Vector2.ZERO)
+		for i in 1200:
+			var towards=w.p.direction_to(boss.p)
+			if boss.wind>0 and boss.wind<0.14:
+				w.roll(towards.orthogonal())
+			w.tick(1.0/60,towards if w.p.distance_to(boss.p)>65 else Vector2.ZERO)
 			w.strike(true,Vector2.ZERO)
 			w.strike(false,Vector2.ZERO)
 			if boss.hp<=0:
