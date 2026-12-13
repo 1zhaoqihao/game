@@ -1,13 +1,9 @@
-# 月落铃途
+# 月落铃途 · 四境
 
-Godot 4.7 独立单人 RPG。使用 Godot 导入 `project.godot` 后按 F5 运行。Windows 导出使用内嵌资源，中文显示依赖系统字体。
+Godot 4.7 动作 RPG。Windows 运行 MoonfallWilds.exe。编辑器导入 project.godot 后按 F5。斜俯视 2D 投影，四个区域连续开放，净化四位守护者后可继续探索。
 
-阿澪要寻回失踪的妹妹。沿途开启宝箱、收集遗铃、在泉水边补给。击败右下角钟楼的守护者，挑选祝福并前往下一层。第五层的食月之影在半血时强化。
+WASD 或方向键移动。按住 J 自动朝近敌连斩，鼠标左键手动瞄准。K 释放月华，空格或右键闪避。命中十次后按 L 释放千樱流星。H 使用药草。M 查看地图，Esc 暂停。倒下后回车复活。
 
-方向键或 WASD 移动，也可以点击地面寻路。H 使用药草，回车在通关后下楼，Esc 打开菜单。每次行动自动保存至 `user://journey.json`。重新开局会替换存档。
+金色标记为首领，绿色表示已净化。宝箱靠近自动拾取。升级回复生命并增加攻击。位置、成长、药草、宝箱和首领进度自动保存到 `user://wilds.json`。重新启动后普通怪物重置。
 
-战斗使用数字 1 至 4 或点击指令。铃击积攒 1 点月华，格挡减伤 12 并积攒 2 点。满月消耗 3 点月华，造成两倍攻击伤害并削减两层护甲。破防打断当前敌招，下一次伤害翻倍。
-
-`run.gd` 管理生成、战斗与成长，`data/book.json` 存放关卡和数值，`main.gd` 负责交互、原创像素图形与合成音效。
-
-运行 `godot --headless --script tests/check.gd` 验证规则。创建 build 文件夹后运行 `godot --headless --export-release Windows` 导出。引擎许可见 https://godotengine.org/license/ 。
+运行 `godot --headless --script tests/action.gd` 测试动作规则。创建 build 目录后运行 `godot --headless --export-release Windows`。角色图案和音效由项目脚本生成。引擎许可见 https://godotengine.org/license/ 。
